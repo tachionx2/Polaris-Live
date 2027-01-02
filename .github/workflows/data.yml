@@ -1,0 +1,29 @@
+name: Dati Europa (autovelox e colonnine)
+on:
+  schedule:
+    - cron: '17 2 * * 1'   # ogni lunedì alle 02:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: dati-europa
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Scarica e prepara i dati
+        run: python3 tools/build_data.py
+      - name: Pubblica
+        run: |
+          git config user.name "polaris-data"
+          git config user.email "polaris-data@users.noreply.github.com"
+          git add -A data
+          if git diff --cached --quiet; then echo "nessuna novità"; exit 0; fi
+          git commit -q -m "Dati Europa aggiornati ($(date -u +%F))"
+          for k in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 20; done
